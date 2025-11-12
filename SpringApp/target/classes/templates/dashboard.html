@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8" />
+    <title>Batch Details</title>
+    <link href="https://fonts.googleapis.com/css?family=Roboto:400,700&display=swap" rel="stylesheet">
+    <script src="/echarts.js"></script>
+    <style>
+        body {
+            font-family: 'Roboto', Arial, sans-serif;
+            background: #f4f6fb;
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            overflow-y: auto;
+        }
+        .navbar {
+            background: #1a237e;
+            color: #fff;
+            padding: 16px 32px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 8px rgba(26,35,126,0.08);
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            z-index: 100;
+        }
+        .navbar .company {
+            font-size: 1.7rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }
+        .navbar nav a {
+            color: #fff;
+            text-decoration: none;
+            margin-right: 4vw;
+            font-weight: 500;
+            transition: color 0.2s;
+        }
+        .navbar nav a:hover {
+            color: #ffb300;
+        }
+        .header {
+            text-align: center;
+            margin: 85px 0 15px 0;
+            color: #1a237e;
+            font-weight: 700;
+        }
+        .form-section {
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+            padding: 24px 32px;
+            margin: 0 auto 32px auto;
+            max-width: 300px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        label {
+            font-weight: 500;
+            color: #1a237e;
+        }
+        select, button[type="submit"] {
+            padding: 8px 16px;
+            border-radius: 4px;
+            border: 1px solid #bdbdbd;
+            font-size: 1rem;
+        }
+        .ai-btn {
+            cursor: pointer; /* Ensures pointer cursor for AI Assistant */
+        }
+        button[type="submit"] {
+            background: #1a237e;
+            color: #fff;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        button[type="submit"]:hover {
+            background: #3949ab;
+        }
+        .charts-container {
+            display: flex;
+            flex-direction: row;
+            gap: 32px;
+            justify-content: center;
+            margin-bottom: 40px;
+        }
+        #main, #secondChart {
+            width: 500px;
+            height: 400px;
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+        }
+        .side-btn {
+            margin-top: 16px;
+            display: flex;
+            justify-content: center;
+        }
+        .side-btn button {
+            background: #ffb300;
+            color: #1a237e;
+            border: none;
+            padding: 10px 24px;
+            border-radius: 4px;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .side-btn button:hover {
+            background: #ffa000;
+        }
+    </style>
+</head>
+<body>
+<div class="navbar">
+    <div class="company">
+        <img src="https://www.nextgenesolutions.com/Images/final-logo-2.png" alt="NextGen E-Solutions Logo" style="height: 40px; vertical-align: middle; margin-right: 8px;">
+    </div>
+    <nav>
+        <a href="/api">Home</a>
+        <a class="ai-btn" onclick="openLangchainModal()">AI Assistant</a>
+        <a href="/api/machinedetails/erbaem200">Sample Machine(erbaem200)</a>
+
+    </nav>
+</div>
+
+<div class="header">
+<!-- Year selection form -->
+<form method="get" th:action="@{/api/batchdetails}" class="form-section">
+    <label for="year">Select Year:</label>
+    <select name="year" id="year" onchange="this.form.submit()">
+        <option th:each="y : ${years}" th:value="${y}" th:text="${y}" th:selected="${y.equals(selectedYear)}"></option>
+    </select>
+</form>
+</div>
+<!-- Prepare a container for side-by-side charts -->
+<div class="charts-container">
+    <!-- Prepare a DOM with a defined width and height for ECharts -->
+    <div id="main"></div>
+    <div id="secondChart"></div>
+</div>
+<!-- LangChain Modal Structure -->
+<div id="langchainModalOverlay" style="display:none; position:fixed; z-index:1000; left:0; top:0; width:100vw; height:100vh; background:rgba(0,0,0,0.4); justify-content:center; align-items:center;">
+  <div id="langchainModal" style="background:#fff; border-radius:10px; box-shadow:0 2px 10px rgba(0,0,0,0.2); max-width:800px; width:95vw; padding:0; position:relative; max-height:90vh; display:flex; flex-direction:row;">
+    <span class="close" onclick="closeLangchainModal()" style="position:absolute; top:10px; right:20px; font-size:2rem; color:#888; cursor:pointer; z-index:10;">&times;</span>
+    <!-- Left: Input -->
+    <div class="container" style="background-color:white; padding:30px; border-radius:10px 0 0 10px; box-shadow:none; width:45%; min-width:250px; border-right:1px solid #eee; display:flex; flex-direction:column; justify-content:flex-start;">
+        <h1 style="color:#333; text-align:center; margin-bottom:30px; font-size:1.3rem;">AI Assistant</h1>
+        <div id="serverStatus" class="server-status" style="margin-bottom:20px; padding:10px; border-radius:5px; text-align:center;">
+            <span class="status-indicator" id="statusIndicator" style="display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:5px;"></span>
+            <span id="statusText">Checking server status...</span>
+        </div>
+        <div class="input-group" style="margin-bottom:20px;">
+            <label for="promptInput" style="display:block; margin-bottom:5px; font-weight:bold; color:#555;">Ask Me:</label>
+            <textarea id="promptInput" placeholder="Type your question or prompt here..." style="width:100%; padding:10px; border:1px solid #ddd; border-radius:5px; font-size:14px; resize:vertical; min-height:100px;"></textarea>
+        </div>
+        <button id="generateBtn" onclick="generateText()" style="background-color:#007bff; color:white; padding:10px 20px; border:none; border-radius:5px; cursor:pointer; font-size:16px; margin-bottom:10px;">Generate Response</button>
+        <button onclick="checkServerStatus()" style="background-color:#007bff; color:white; padding:10px 20px; border:none; border-radius:5px; cursor:pointer; font-size:16px; margin-bottom:10px;">Check Server Status</button>
+        <button id="insightsBtn" onclick="getChartInsights()" style="background-color:#28a745; color:white; padding:10px 20px; border:none; border-radius:5px; cursor:pointer; font-size:16px;">Get Insights on Chart Data</button>
+    </div>
+    <!-- Right: Response -->
+    <div style="width:55%; min-width:250px; padding:30px; display:flex; flex-direction:column; justify-content:flex-start; max-height:90vh;">
+        <h3 style="margin-top:0;">Response:</h3>
+        <div id="responseContainer" class="response-container" style="margin-top:10px; padding:15px; border-radius:5px; min-height:120px; background:#fafbfc; border:1px solid #eee; flex:1 1 auto; overflow-y:auto; max-height:calc(90vh - 80px);">
+            <div id="responseText" style="white-space:pre-line;"></div>
+        </div>
+    </div>
+  </div>
+</div>
+<script>
+function openLangchainModal() {
+    document.getElementById('langchainModalOverlay').style.display = 'flex';
+    checkServerStatus();
+}
+function closeLangchainModal() {
+    document.getElementById('langchainModalOverlay').style.display = 'none';
+}
+function checkServerStatus() {
+    const statusIndicator = document.getElementById('statusIndicator');
+    const statusText = document.getElementById('statusText');
+    const serverStatus = document.getElementById('serverStatus');
+    statusText.textContent = 'Checking server status...';
+    statusIndicator.className = 'status-indicator';
+    fetch('/langchain/health')
+        .then(response => response.json())
+        .then(data => {
+            if (data.status && data.status.includes('running')) {
+                statusIndicator.className = 'status-indicator status-online';
+                statusText.textContent = data.status;
+                serverStatus.style.backgroundColor = '#d4edda';
+                serverStatus.style.border = '1px solid #c3e6cb';
+                serverStatus.style.color = '#155724';
+            } else {
+                statusIndicator.className = 'status-indicator status-offline';
+                statusText.textContent = data.status || 'Offline';
+                serverStatus.style.backgroundColor = '#f8d7da';
+                serverStatus.style.border = '1px solid #f5c6cb';
+                serverStatus.style.color = '#721c24';
+            }
+        })
+        .catch(error => {
+            statusIndicator.className = 'status-indicator status-offline';
+            statusText.textContent = 'Error checking server status';
+            serverStatus.style.backgroundColor = '#f8d7da';
+            serverStatus.style.border = '1px solid #f5c6cb';
+            serverStatus.style.color = '#721c24';
+        });
+}
+function convertMarkdownBold(text) {
+  return text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+}
+function setResponseTextWithIndexing(text) {
+    // Use convertMarkdownBold for lightweight bold rendering
+    document.getElementById('responseText').innerHTML = convertMarkdownBold(text);
+}
+function generateText() {
+    const promptInput = document.getElementById('promptInput');
+    const responseContainer = document.getElementById('responseContainer');
+    const responseText = document.getElementById('responseText');
+    const button = document.getElementById('generateBtn');
+    const prompt = promptInput.value.trim();
+    if (!prompt) {
+        alert('Please enter a prompt');
+        return;
+    }
+    button.disabled = true;
+    responseContainer.style.display = 'block';
+    responseContainer.className = 'response-container';
+    responseText.innerHTML = '<div class="loading">Generating response...</div>';
+    fetch('/langchain/generate', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ prompt: prompt })
+    })
+    .then(response => response.json())
+    .then(data => {
+        button.disabled = false;
+        if (data.error) {
+            responseContainer.className = 'response-container response-error';
+            responseText.textContent = 'Error: ' + data.error;
+        } else {
+            responseContainer.className = 'response-container response-success';
+            setResponseTextWithIndexing(data.response || 'No response received');
+        }
+    })
+    .catch(error => {
+        button.disabled = false;
+        responseContainer.className = 'response-container response-error';
+        responseText.textContent = 'Error: ' + error.message;
+    });
+}
+function getChartInsights() {
+    const responseContainer = document.getElementById('responseContainer');
+    const responseText = document.getElementById('responseText');
+    const insightsBtn = document.getElementById('insightsBtn');
+    let month = window.month || [];
+    let count = window.count || [];
+    let machine = window.machine || [];
+    let batchcount = window.batchcount || [];
+    const prompt = `Provide insights on the following batch data by month and by machine.\nMonths: ${JSON.stringify(month)}\nCounts: ${JSON.stringify(count)}\nMachines: ${JSON.stringify(machine)}\nBatchCounts: ${JSON.stringify(batchcount)}`;
+    insightsBtn.disabled = true;
+    responseContainer.style.display = 'block';
+    responseContainer.className = 'response-container';
+    responseText.innerHTML = '<div class="loading">Generating insights...</div>';
+    fetch('/langchain/generate', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ prompt: prompt })
+    })
+    .then(response => response.json())
+    .then(data => {
+        insightsBtn.disabled = false;
+        if (data.error) {
+            responseContainer.className = 'response-container response-error';
+            responseText.textContent = 'Error: ' + data.error;
+        } else {
+            responseContainer.className = 'response-container response-success';
+            setResponseTextWithIndexing(data.response || 'No insights received');
+        }
+    })
+    .catch(error => {
+        insightsBtn.disabled = false;
+        responseContainer.className = 'response-container response-error';
+        responseText.textContent = 'Error: ' + error.message;
+    });
+}
+</script>
+<script type="text/javascript" th:inline="javascript">
+    // Make chart data available globally for modal insights
+    window.month = [[${month}]];
+    window.count = [[${count}]];
+    window.machine = [[${MachineId}]];
+    window.batchcount = [[${BatchCount}]];
+    // Initialize the echarts instance based on the prepared dom
+    let myChart = echarts.init(document.getElementById('main'));
+    let month = window.month;
+    let count = window.count;
+
+    // Specify the configuration items and data for the chart
+    let option = {
+        title: {
+            text: 'Batch Count by Month'
+        },
+        tooltip: {
+            trigger: 'axis'
+        },
+        xAxis: {
+            type: 'category',
+            data: month
+        },
+        yAxis: {
+            type: 'value'
+        },
+        legend: {
+            data: ['Bar', 'Line']
+        },
+        series: [
+            {
+                name: 'Batch Count',
+                type: 'bar',
+                data: count
+            },
+            {
+                name: 'Line',
+                type: 'line',
+                data: count,
+                smooth: true,
+                lineStyle: {
+                    width: 2,
+                    color: '#ff4d4f'
+                }
+            }
+        ]
+    };
+
+    // Display the chart using the configuration items and data just specified.
+    myChart.setOption(option);
+</script>
+
+
+<script type="text/javascript" th:inline="javascript">
+    // Use global variables for chart 2 as well
+    let myChart2 = echarts.init(document.getElementById('secondChart'));
+    let machine = window.machine;
+    let batchcount = window.batchcount;
+
+    // Specify the configuration items and data for the chart
+    let option2 = {
+        title: {
+            text: 'Batch Count by Machine'
+        },
+        tooltip: {},
+        xAxis: {
+            type: 'category',
+            data: machine
+        },
+        yAxis: {
+            type: 'value'
+        },
+        series: [
+            {
+                name: 'Batch Count',
+                type: 'bar',
+                data: batchcount
+            }
+        ]
+    };
+
+    // Display the chart using the configuration items and data just specified.
+    myChart2.setOption(option2);
+</script>
+</body>
+</html>
